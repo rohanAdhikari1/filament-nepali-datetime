@@ -431,7 +431,7 @@ NepaliFiscalYearFilter::make('fy')
 ```
 
 > [!NOTE]
-> `->bsDates()` expects BS dates with English digits, in `Y-m-d` or `Y-m-d H:i:s` format (the picker's default). Dates saved with `->dehydrateStateInNepali()` use Nepali digits and can't be range-filtered.
+> `->bsDates()` expects values that start with a zero-padded BS `Y-m-d` in English digits, such as `Y-m-d`, `Y-m-d H:i:s` (the picker's default) or `c`. Dates saved with `->dehydrateStateInNepali()` use Nepali digits and can't be range-filtered.
 
 #### Form field
 

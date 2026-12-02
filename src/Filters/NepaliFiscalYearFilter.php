@@ -65,12 +65,12 @@ class NepaliFiscalYearFilter extends Filter
                 return;
             }
 
-            [$from, $until, $inclusive] = $filter->getBounds($period);
+            [$from, $until] = $filter->getBounds($period);
             $column = $query->qualifyColumn($filter->getColumn());
 
             $query
                 ->where($column, '>=', $from)
-                ->where($column, $inclusive ? '<=' : '<', $until);
+                ->where($column, '<', $until);
         });
 
         $this->indicateUsing(static function (NepaliFiscalYearFilter $filter, array $data): array {
@@ -211,21 +211,16 @@ class NepaliFiscalYearFilter extends Filter
     }
 
     /**
-     * @return array{string, string, bool} [from, until, whether `until` is inclusive]
+     * Half-open range: column >= from and column < until.
+     *
+     * @return array{string, string}
      */
     public function getBounds(FiscalPeriod $period): array
     {
         if ($this->storesBsDates()) {
-            // BS strings in Y-m-d[ H:i:s] order sort like the dates they hold.
-            return [
-                $period->start()->setLocale('en')->format('Y-m-d'),
-                $period->end()->setLocale('en')->format('Y-m-d') . ' 23:59:59',
-                true,
-            ];
+            return FiscalQueries::boundsBs($period);
         }
 
-        [$from, $until] = FiscalQueries::bounds($period, $this->isDateOnly() ? null : $this->getStoredTimezone());
-
-        return [$from, $until, false];
+        return FiscalQueries::bounds($period, $this->isDateOnly() ? null : $this->getStoredTimezone());
     }
 }
