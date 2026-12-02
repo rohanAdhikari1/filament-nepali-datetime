@@ -1,0 +1,38 @@
+/*
+ * Build entry for the precompiled stylesheet served by the plugin
+ * (resources/dist/clock-time-picker.css). Only the plugin's own component
+ * styles are emitted: Tailwind's theme is imported as a reference so
+ * `@apply` resolves, and colors map onto the variables Filament sets at
+ * runtime, exactly like Filament's own theme does.
+ */
+@import 'tailwindcss/theme.css' theme(reference);
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline reference {
+    --color-gray-50: var(--gray-50);
+    --color-gray-100: var(--gray-100);
+    --color-gray-200: var(--gray-200);
+    --color-gray-300: var(--gray-300);
+    --color-gray-400: var(--gray-400);
+    --color-gray-500: var(--gray-500);
+    --color-gray-600: var(--gray-600);
+    --color-gray-700: var(--gray-700);
+    --color-gray-800: var(--gray-800);
+    --color-gray-900: var(--gray-900);
+    --color-gray-950: var(--gray-950);
+
+    --color-primary-50: var(--primary-50);
+    --color-primary-100: var(--primary-100);
+    --color-primary-200: var(--primary-200);
+    --color-primary-300: var(--primary-300);
+    --color-primary-400: var(--primary-400);
+    --color-primary-500: var(--primary-500);
+    --color-primary-600: var(--primary-600);
+    --color-primary-700: var(--primary-700);
+    --color-primary-800: var(--primary-800);
+    --color-primary-900: var(--primary-900);
+    --color-primary-950: var(--primary-950);
+}
+
+@import './clock-time-picker.css';

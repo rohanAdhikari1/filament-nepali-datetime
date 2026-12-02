@@ -157,7 +157,7 @@
 
                 @if ($hasTime)
                     <div class="fi-fo-date-time-picker-time-inputs">
-                        <input max="{{ $is12HourFormat ? '12' : '24' }}" min="0" step="{{ $getHoursStep() }}"
+                        <input max="{{ $is12HourFormat ? '12' : '23' }}" min="{{ $is12HourFormat ? '1' : '0' }}" step="{{ $getHoursStep() }}"
                             type="number" inputmode="numeric" x-model.debounce="hour" />
 
                         <span class="fi-fo-date-time-picker-time-input-separator">

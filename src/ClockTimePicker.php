@@ -5,7 +5,7 @@ namespace RohanAdhikari\FilamentNepaliDatetime;
 use Carbon\CarbonInterface;
 use Carbon\Exceptions\InvalidFormatException;
 use Closure;
-use DateTime;
+use DateTimeInterface;
 use Filament\Forms\Components\Concerns\CanBeReadOnly;
 use Filament\Forms\Components\Concerns\HasAffixes;
 use Filament\Forms\Components\Concerns\HasDatalistOptions;
@@ -18,7 +18,6 @@ use Filament\Support\Facades\FilamentTimezone;
 use Illuminate\Support\Carbon;
 use Illuminate\View\ComponentAttributeBag;
 use RohanAdhikari\FilamentNepaliDatetime\StateCasts\NepaliDateTimeStateCast;
-use RohanAdhikari\NepaliDate\Exceptions\NepaliDateFormatException;
 use RohanAdhikari\NepaliDate\NepaliDate;
 use RohanAdhikari\NepaliDate\NepaliDateInterface;
 
@@ -57,7 +56,7 @@ class ClockTimePicker extends Field implements HasAffixActions
     protected string | Closure | null $locale = null;
 
     /**
-     * @var array<DateTime | NepaliDate | string> | Closure
+     * @var array<DateTimeInterface | NepaliDateInterface | string> | Closure
      */
     protected array | Closure $disabledTimes = [];
 
@@ -92,9 +91,9 @@ class ClockTimePicker extends Field implements HasAffixActions
     public function extraTriggerAttributes(array | Closure $attributes, bool $merge = false): static
     {
         if ($merge) {
-            $this->extraAttributes[] = $attributes;
+            $this->extraTriggerAttributes[] = $attributes;
         } else {
-            $this->extraAttributes = [$attributes];
+            $this->extraTriggerAttributes = [$attributes];
         }
 
         return $this;
@@ -107,7 +106,7 @@ class ClockTimePicker extends Field implements HasAffixActions
         return $this;
     }
 
-    public function maxTime(CarbonInterface | string | Closure | null $time): static
+    public function maxTime(CarbonInterface | NepaliDateInterface | string | Closure | null $time): static
     {
         $this->maxTime = $time;
 
@@ -118,7 +117,7 @@ class ClockTimePicker extends Field implements HasAffixActions
         return $this;
     }
 
-    public function minTime(CarbonInterface | string | Closure | null $time): static
+    public function minTime(CarbonInterface | NepaliDateInterface | string | Closure | null $time): static
     {
         $this->minTime = $time;
 
@@ -129,7 +128,7 @@ class ClockTimePicker extends Field implements HasAffixActions
         return $this;
     }
 
-    public function defaultFocusedTime(CarbonInterface | string | Closure | null $date): static
+    public function defaultFocusedTime(CarbonInterface | NepaliDateInterface | string | Closure | null $date): static
     {
         $this->defaultFocusedTime = $date;
 
@@ -137,7 +136,7 @@ class ClockTimePicker extends Field implements HasAffixActions
     }
 
     /**
-     * @param  array<DateTime | NepaliDate | string> | Closure  $times
+     * @param  array<DateTimeInterface | NepaliDateInterface | string> | Closure  $times
      */
     public function disabledTimes(array | Closure $times): static
     {
@@ -221,25 +220,17 @@ class ClockTimePicker extends Field implements HasAffixActions
         return $this->getFormat();
     }
 
-    public function getNepaliFormatTime(CarbonInterface | NepaliDate | string | Closure $date): ?string
+    public function getNepaliFormatTime(DateTimeInterface | NepaliDateInterface | string | Closure | null $date): ?string
     {
         $date = $this->evaluate($date);
-        if ($date instanceof CarbonInterface) {
-            $date = NepaliDate::fromAd($date->toDateTime());
-        }
-        if (! $date instanceof NepaliDate) {
-            try {
-                $date = NepaliDate::createFromFormat($this->getFormat(), (string) $date);
-            } catch (NepaliDateFormatException) {
-                try {
-                    $date = NepaliDate::parse($date);
-                } catch (NepaliDateFormatException) {
-                    return null;
-                }
-            }
+
+        if (blank($date)) {
+            return null;
         }
 
-        return $date->setTimezone($this->getTimezone())->format($this->getInternalFormat());
+        return NepaliDate::tryMake($date, $this->getFormat())
+            ?->setTimezone($this->getTimezone())
+            ->format($this->getInternalFormat());
     }
 
 
@@ -292,12 +283,9 @@ class ClockTimePicker extends Field implements HasAffixActions
 
     public function getLocale(): string
     {
-        $locale = $this->evaluate($this->locale) ?? 'en';
-        if (! in_array($locale, ['en', 'np'])) {
-            return 'en';
-        }
+        $locale = NepaliDate::normalizeLocale((string) $this->evaluate($this->locale));
 
-        return $locale;
+        return NepaliDate::localeExists($locale) ? $locale : 'en';
     }
 
     public function hasSeconds(): bool

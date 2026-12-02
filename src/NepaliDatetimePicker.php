@@ -4,12 +4,14 @@ namespace RohanAdhikari\FilamentNepaliDatetime;
 
 use Carbon\CarbonInterface;
 use Closure;
+use DateTimeInterface;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Schemas\Components\StateCasts\Contracts\StateCast;
 use RohanAdhikari\FilamentNepaliDatetime\StateCasts\NepaliDateTimeStateCast;
-use RohanAdhikari\NepaliDate\Exceptions\NepaliDateFormatException;
+use RohanAdhikari\NepaliDate\Laravel\ValidationRule\NepaliDateComparisonRule;
 use RohanAdhikari\NepaliDate\Laravel\ValidationRule\NepaliDateRule;
 use RohanAdhikari\NepaliDate\NepaliDate;
+use RohanAdhikari\NepaliDate\NepaliDateInterface;
 
 class NepaliDatetimePicker extends DateTimePicker
 {
@@ -112,7 +114,7 @@ class NepaliDatetimePicker extends DateTimePicker
     {
         $this->bsMaxDate = $date;
 
-        $this->rule(static fn(NepaliDatetimePicker $component) => "before_or_equal:{$component->getMaxDate()}", static fn(NepaliDatetimePicker $component): bool => (bool) $component->getMaxDate());
+        $this->rule(static fn(NepaliDatetimePicker $component) => NepaliDateComparisonRule::beforeOrEqual($component->getMaxDate()), static fn(NepaliDatetimePicker $component): bool => (bool) $component->getMaxDate());
 
         return $this;
     }
@@ -121,7 +123,7 @@ class NepaliDatetimePicker extends DateTimePicker
     {
         $this->bsMinDate = $date;
 
-        $this->rule(static fn(NepaliDatetimePicker $component) => "after_or_equal:{$component->getMinDate()}", static fn(NepaliDatetimePicker $component): bool => (bool) $component->getMinDate());
+        $this->rule(static fn(NepaliDatetimePicker $component) => NepaliDateComparisonRule::afterOrEqual($component->getMinDate()), static fn(NepaliDatetimePicker $component): bool => (bool) $component->getMinDate());
 
         return $this;
     }
@@ -140,33 +142,25 @@ class NepaliDatetimePicker extends DateTimePicker
         return $this;
     }
 
-    public function getNepaliFormatDate(CarbonInterface | NepaliDate | string | Closure $date): ?string
+    public function getNepaliFormatDate(DateTimeInterface | NepaliDateInterface | string | Closure | null $date): ?string
     {
         $date = $this->evaluate($date);
-        if ($date instanceof CarbonInterface) {
-            $date = NepaliDate::fromAd($date->toDateTime());
-        }
-        if (! $date instanceof NepaliDate) {
-            try {
-                $date = NepaliDate::createFromFormat($this->getFormat(), (string) $date);
-            } catch (NepaliDateFormatException) {
-                try {
-                    $date = NepaliDate::parse($date);
-                } catch (NepaliDateFormatException) {
-                    return null;
-                }
-            }
+
+        if (blank($date)) {
+            return null;
         }
 
-        return $date->setTimezone($this->getTimezone())->format($this->getInternalFormat());
+        return NepaliDate::tryMake($date, $this->getFormat())
+            ?->setTimezone($this->getTimezone())
+            ->format($this->getInternalFormat());
     }
 
     public function getDisabledDates(): array
     {
         $dates = $this->evaluate($this->disabledDates);
-        $nepaliDates = array_map(fn($date) => $this->getNepaliFormatDate($date), $dates);
-
-        return $nepaliDates;
+        return array_values(array_filter(
+            array_map(fn ($date): ?string => $this->getNepaliFormatDate($date), $dates),
+        ));
     }
 
     public function getDefaultFocusedDate(): ?string
@@ -198,7 +192,7 @@ class NepaliDatetimePicker extends DateTimePicker
     public function mutateDehydratedState(mixed $state): mixed
     {
         try {
-            $newState = NepaliDate::createFromFormat($this->getFormat(), $state)->locale('en')->format($this->getFormat());
+            $newState = NepaliDate::createFromFormat($this->getFormat(), $state)->setLocale('en')->format($this->getFormat());
         } catch (\Throwable) {
             $newState = null;
         }
@@ -213,9 +207,6 @@ class NepaliDatetimePicker extends DateTimePicker
 
     public function locale(string | Closure | null $locale): static
     {
-        if ($locale != 'en' && $locale != 'np') {
-            $locale = null;
-        }
         $this->locale = $locale;
 
         return $this;
@@ -223,7 +214,9 @@ class NepaliDatetimePicker extends DateTimePicker
 
     public function getLocale(): string
     {
-        return $this->evaluate($this->locale) ?? 'en';
+        $locale = NepaliDate::normalizeLocale((string) $this->evaluate($this->locale));
+
+        return NepaliDate::localeExists($locale) ? $locale : 'en';
     }
 
     public function weekStartsOnSunday(): static

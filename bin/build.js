@@ -66,9 +66,9 @@ const defaultOptions = {
 
 compile({
     ...defaultOptions,
-    entryPoints: [
-        './resources/js/index.js',
-        './resources/js/clock-time-picker.js',
-    ],
+    entryPoints: {
+        'filament-nepali-datetime': './resources/js/index.js',
+        'clock-time-picker': './resources/js/clock-time-picker.js',
+    },
     outdir: './resources/dist',
 })
