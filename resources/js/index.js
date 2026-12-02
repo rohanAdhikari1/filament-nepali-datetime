@@ -49,6 +49,10 @@ export default function dateTimePickerFormComponent({
 
         years: [],
 
+        // Parsed values of the hidden inputs, keyed by their raw value so they
+        // are only re-parsed when Livewire changes them.
+        parsedRefs: {},
+
         init() {
             this.$nextTick(() => {
                 this.focusedDate ??=
@@ -71,13 +75,8 @@ export default function dateTimePickerFormComponent({
             this.second = date?.second() ?? 0
 
             if (is12HourFormat) {
-                if (this.hour >= 12) {
-                    this.meridian = 'pm'
-                    if (this.hour > 12) this.hour -= 12
-                } else {
-                    this.meridian = 'am'
-                    this.hour = this.hour === 0 ? 1 : this.hour
-                }
+                this.meridian = this.hour >= 12 ? 'pm' : 'am'
+                this.hour = this.to12Hour(this.hour)
             }
 
             this.setDisplayText()
@@ -147,9 +146,9 @@ export default function dateTimePickerFormComponent({
                 let hour = +this.hour
 
                 if (!Number.isInteger(hour)) {
-                    this.hour = is12HourFormat ? 1 : 0
+                    this.hour = is12HourFormat ? 12 : 0
                 } else if (is12HourFormat && (hour > 12 || hour < 1)) {
-                    this.hour = 1
+                    this.hour = 12
                 } else if (!is12HourFormat && (hour > 23 || hour < 0)) {
                     this.hour = 0
                 }
@@ -158,15 +157,7 @@ export default function dateTimePickerFormComponent({
 
                 let date = this.getSelectedDate() ?? this.focusedDate
 
-                let adjustedHour = this.hour
-                if (is12HourFormat) {
-                    if (this.meridian === 'pm' && adjustedHour !== 12)
-                        adjustedHour += 12
-                    if (this.meridian === 'am' && adjustedHour === 12)
-                        adjustedHour = 0
-                }
-
-                this.setState(date.hour(adjustedHour))
+                this.setState(date.hour(this.to24Hour(+this.hour)))
             })
 
             this.$watch('minute', () => {
@@ -215,12 +206,10 @@ export default function dateTimePickerFormComponent({
 
             this.$watch('meridian', () => {
                 if (!is12HourFormat || this.isClearingState) return
-                let adjustedHour = this.hour
-                if (this.meridian === 'pm' && adjustedHour !== 12)
-                    adjustedHour += 12
-                if (this.meridian === 'am' && adjustedHour === 12)
-                    adjustedHour = 0
-                this.setState(date.hour(adjustedHour))
+
+                let date = this.getSelectedDate() ?? this.focusedDate
+
+                this.setState(date.hour(this.to24Hour(+this.hour)))
             })
 
             this.$watch('state', () => {
@@ -243,7 +232,7 @@ export default function dateTimePickerFormComponent({
                 const newHour24 = date?.hour() ?? 0
                 if (is12HourFormat) {
                     this.meridian = newHour24 >= 12 ? 'pm' : 'am'
-                    this.hour = newHour24 % 12 || 1
+                    this.hour = this.to12Hour(newHour24)
                 } else if (this.hour !== newHour24) {
                     this.hour = newHour24
                 }
@@ -262,6 +251,22 @@ export default function dateTimePickerFormComponent({
             })
         },
 
+        to12Hour(hour24) {
+            return hour24 % 12 || 12
+        },
+
+        to24Hour(hour) {
+            if (!is12HourFormat) {
+                return hour
+            }
+
+            if (this.meridian === 'pm') {
+                return hour === 12 ? 12 : hour + 12
+            }
+
+            return hour === 12 ? 0 : hour
+        },
+
         toNumber(num) {
             return localenumber(num, locale)
         },
@@ -271,34 +276,78 @@ export default function dateTimePickerFormComponent({
 
             this.setState(null)
 
-            this.hour = is12HourFormat ? 1 : 0
+            this.hour = is12HourFormat ? 12 : 0
             this.minute = 0
             this.second = 0
             if (is12HourFormat) this.meridian = 'am'
             this.$nextTick(() => (this.isClearingState = false))
         },
 
-        dateIsDisabled(date) {
-            if (
-                this.$refs?.disabledDates &&
-                JSON.parse(this.$refs.disabledDates.value ?? []).some(
-                    (disabledDate) => {
-                        disabledDate = nepalidayjs(disabledDate)
+        parseRef(name, parse) {
+            const raw = this.$refs?.[name]?.value ?? ''
+            const cached = this.parsedRefs[name]
 
-                        if (!disabledDate.isValid()) {
-                            return false
+            if (cached && cached.raw === raw) {
+                return cached.value
+            }
+
+            let value = null
+
+            try {
+                value = parse(raw)
+            } catch {
+                value = null
+            }
+
+            this.parsedRefs[name] = { raw, value }
+
+            return value
+        },
+
+        dateKey(date) {
+            return `${date.year()}-${date.month()}-${date.day()}`
+        },
+
+        getDisabledDateKeys() {
+            return this.parseRef('disabledDates', (raw) => {
+                let dates = []
+
+                try {
+                    dates = JSON.parse(raw || '[]') ?? []
+                } catch {
+                    dates = []
+                }
+
+                const keys = new Set()
+
+                for (const disabledDate of dates) {
+                    try {
+                        const date = nepalidayjs(disabledDate)
+
+                        if (date.isValid()) {
+                            keys.add(this.dateKey(date))
                         }
+                    } catch {
+                        // Ignore unparsable dates.
+                    }
+                }
 
-                        return disabledDate.isSame(date)
-                    },
-                )
-            ) {
+                return keys
+            })
+        },
+
+        dateIsDisabled(date) {
+            if (this.getDisabledDateKeys()?.has(this.dateKey(date))) {
                 return true
             }
-            if (this.getMaxDate() && date.isAfter(this.getMaxDate())) {
+
+            const maxDate = this.getMaxDate()
+            if (maxDate && date.isAfter(maxDate)) {
                 return true
             }
-            if (this.getMinDate() && date.isBefore(this.getMinDate())) {
+
+            const minDate = this.getMinDate()
+            if (minDate && date.isBefore(minDate)) {
                 return true
             }
 
@@ -306,18 +355,16 @@ export default function dateTimePickerFormComponent({
         },
 
         dateIsInRange(date) {
-            if (
-                this.getMaxDate() !== null &&
-                date?.isAfter(this.getMaxDate())
-            ) {
+            const maxDate = this.getMaxDate()
+            if (maxDate !== null && date?.isAfter(maxDate)) {
                 return false
             }
-            if (
-                this.getMinDate() !== null &&
-                date?.isBefore(this.getMinDate())
-            ) {
+
+            const minDate = this.getMinDate()
+            if (minDate !== null && date?.isBefore(minDate)) {
                 return false
             }
+
             return true
         },
 
@@ -454,7 +501,7 @@ export default function dateTimePickerFormComponent({
                 !this.dateIsInRange(
                     this.focusedDate.subtract(
                         this.focusedDate.dayOfWeek() - 1,
-                        'week',
+                        'day',
                     ),
                 )
             ) {
@@ -470,7 +517,7 @@ export default function dateTimePickerFormComponent({
                 !this.dateIsInRange(
                     this.focusedDate.add(
                         7 - this.focusedDate.dayOfWeek(),
-                        'week',
+                        'day',
                     ),
                 )
             ) {
@@ -494,19 +541,19 @@ export default function dateTimePickerFormComponent({
         },
 
         getMaxDate() {
-            let date = nepalidayjs.maxDate(locale)
-            if (this.$refs.maxDate.value) {
-                date = nepalidayjs(this.$refs.maxDate.value)
-            }
-            return date.isValid() ? date : null
+            return this.parseRef('maxDate', (raw) => {
+                const date = raw ? nepalidayjs(raw) : nepalidayjs.maxDate(locale)
+
+                return date.isValid() ? date : null
+            })
         },
 
         getMinDate() {
-            let date = nepalidayjs.minDate(locale)
-            if (this.$refs.minDate?.value) {
-                date = nepalidayjs(this.$refs.minDate.value)
-            }
-            return date.isValid() ? date : null
+            return this.parseRef('minDate', (raw) => {
+                const date = raw ? nepalidayjs(raw) : nepalidayjs.minDate(locale)
+
+                return date.isValid() ? date : null
+            })
         },
 
         getSelectedDate() {
@@ -545,7 +592,8 @@ export default function dateTimePickerFormComponent({
                 this.focusedDate =
                     this.getSelectedDate() ??
                     this.focusedDate ??
-                    this.getMinDate() ??
+                    // Clone: the cached min date must not be mutated by navigation.
+                    this.getMinDate()?.add(0, 'day') ??
                     nepalidayjs()
 
                 this.setupDaysGrid()
@@ -636,16 +684,8 @@ export default function dateTimePickerFormComponent({
                 return
             }
 
-            let adjustedHour = this.hour ?? 0
-            if (is12HourFormat) {
-                if (this.meridian === 'pm' && adjustedHour !== 12)
-                    adjustedHour += 12
-                if (this.meridian === 'am' && adjustedHour === 12)
-                    adjustedHour = 0
-            }
-
             this.state = date
-                .hour(adjustedHour)
+                .hour(this.to24Hour(+(this.hour ?? 0)))
                 .minute(this.minute ?? 0)
                 .second(this.second ?? 0)
                 .format('YYYY-MM-DD HH:mm:ss')

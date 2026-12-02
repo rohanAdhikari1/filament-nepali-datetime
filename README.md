@@ -77,7 +77,7 @@ NepaliDatePicker::make('dob')
 The picker supports two locales:
 
 -   `'en'` – English
--   `'np'` – Nepali
+-   `'np'` (or the ISO code `'ne'`) – Nepali
 
 ```php
 NepaliDatetimePicker::make('dob')
@@ -177,14 +177,14 @@ The DatePicker supports keyboard navigation for accessibility and ease of use.
 
 `ClockTimePicker` provides an interactive clock interface that allows users to select a time visually. It offers a more intuitive way to pick hours, minutes and seconds compared to traditional input fields.
 
-> [!Important]
-> IF you are using Filament Panels, you must have to set up a custom theme. to setup follow the instruction in the [Filament Custom Theme Doc](https://filamentphp.com/docs/4.x/styling/overview#creating-a-custom-theme)
+The picker's stylesheet is precompiled and registered automatically, so no custom theme is needed. Publish the plugin's assets after installing or upgrading:
 
-After setting up custom theme add the Clocktime picker css to your theme css file.
-
-```css
-@import '../../../../vendor/rohanadhikari/filament-nepali-datetime/resources/css/clock-time-picker.css';
+```bash
+php artisan filament:assets
 ```
+
+> [!NOTE]
+> Earlier versions asked you to `@import` `resources/css/clock-time-picker.css` into a custom theme. You can remove that import now.
 
 #### Usage
 
@@ -390,6 +390,71 @@ TextColumn::make('created_at')->nepaliSinceTooltip();
 -   `nepaliDate()` → `nepaliDateTooltip()`
 -   `nepaliSince()` → `nepaliSinceTooltip()`
 -   `nepaliMoney()` → `nepaliMoneyTooltip()`
+
+---
+
+### `nepaliFiscalYear()` / `toNepaliFiscalYear()`
+
+Shows the Nepali fiscal year (1 Shrawan to the end of Asar) a date falls in, such as `2082/83`.
+
+-   `nepaliFiscalYear()` reads a **BS** state (a BS string or `NepaliDate`).
+-   `toNepaliFiscalYear()` reads an **AD** state (a Carbon instance or AD string). The fiscal year is judged in Nepal time unless you pass a timezone.
+
+```php
+TextColumn::make('dob')->nepaliFiscalYear(locale: 'np');            // २०८२/८३
+TextColumn::make('created_at')->toNepaliFiscalYear(full: true);     // 2082/2083
+```
+
+---
+
+### 4. Nepali Fiscal Year
+
+#### Table filter
+
+`NepaliFiscalYearFilter` filters by fiscal year and, optionally, quarter.
+
+```php
+use RohanAdhikari\FilamentNepaliDatetime\Filters\NepaliFiscalYearFilter;
+
+NepaliFiscalYearFilter::make('created_at'),              // AD datetime column, stored in app.timezone
+
+NepaliFiscalYearFilter::make('issued_on')->dateOnly(),   // AD `date` column
+
+NepaliFiscalYearFilter::make('dob')->bsDates(),          // BS strings, as saved by NepaliDatetimePicker
+
+NepaliFiscalYearFilter::make('fy')
+    ->column('created_at')
+    ->storedTimezone('UTC')
+    ->quarters(false)
+    ->fiscalYearRange(before: 5, after: 0)
+    ->locale('np'),
+```
+
+> [!NOTE]
+> `->bsDates()` expects BS dates with English digits, in `Y-m-d` or `Y-m-d H:i:s` format (the picker's default). Dates saved with `->dehydrateStateInNepali()` use Nepali digits and can't be range-filtered.
+
+#### Form field
+
+`NepaliFiscalYearSelect` is a `Select` of fiscal years that validates its value. It always stores the English label, such as `2082/83`.
+
+```php
+use RohanAdhikari\FilamentNepaliDatetime\Forms\NepaliFiscalYearSelect;
+
+NepaliFiscalYearSelect::make('fiscal_year')
+    ->locale('np')          // option labels in Nepali
+    ->fullLabels()          // 2082/2083
+    ->fiscalYearRange(10, 1),
+```
+
+---
+
+### IDE autocompletion
+
+The package ships an `ide-helper.php` stub that describes the macros it adds to `TextColumn` and `TextEntry`, so PhpStorm and Intelephense can autocomplete them. Contributors regenerate it after changing a macro:
+
+```bash
+php bin/generate-ide-helper.php
+```
 
 ---
 

@@ -4,7 +4,9 @@ namespace RohanAdhikari\FilamentNepaliDatetime\TextEntry;
 
 use Carbon\Carbon;
 use Closure;
+use DateTimeInterface;
 use Filament\Infolists\Components\TextEntry;
+use RohanAdhikari\NepaliDate\Fiscal\FiscalYear;
 use RohanAdhikari\NepaliDate\NepaliDate;
 use RohanAdhikari\NepaliDate\NepaliDateInterface;
 use RohanAdhikari\NepaliDate\NepaliNumbers;
@@ -20,9 +22,7 @@ trait CanFormatStateInNepali
                     return null;
                 }
 
-                if (! $state instanceof NepaliDateInterface) {
-                    $state = NepaliDate::parse($state);
-                }
+                $state = NepaliDate::make($state);
 
                 return $state
                     ->setTimezone($component->evaluate($timezone) ?? $component->getTimezone())
@@ -112,9 +112,7 @@ trait CanFormatStateInNepali
                     return null;
                 }
 
-                if (! $state instanceof NepaliDateInterface) {
-                    $state = NepaliDate::parse($state);
-                }
+                $state = NepaliDate::make($state);
 
                 return Carbon::instance($state->toAd())
                     ->setTimezone($component->evaluate($timezone) ?? $component->getTimezone())
@@ -135,9 +133,7 @@ trait CanFormatStateInNepali
                     return null;
                 }
 
-                if (! $state instanceof NepaliDateInterface) {
-                    $state = NepaliDate::parse($state);
-                }
+                $state = NepaliDate::make($state);
 
                 return $state
                     ->setTimezone($component->evaluate($timezone) ?? $component->getTimezone())
@@ -158,7 +154,7 @@ trait CanFormatStateInNepali
         };
     }
 
-    public function timeTooltip(): Closure
+    public function nepaliTimeTooltip(): Closure
     {
         return function (string | Closure | null $format = null, string | Closure | null $timezone = null, string | Closure | null $locale = null): static {
             $format ??= fn (TextEntry $component): string => $component->getContainer()->getDefaultTimeDisplayFormat();
@@ -175,13 +171,59 @@ trait CanFormatStateInNepali
                     return null;
                 }
 
-                if (! $state instanceof NepaliDateInterface) {
-                    $state = NepaliDate::parse($state);
-                }
+                $state = NepaliDate::make($state);
 
                 return Carbon::instance($state->toAd())
                     ->setTimezone($component->evaluate($timezone) ?? $component->getTimezone())
                     ->diffForHumans();
+            });
+
+            return $this;
+        };
+    }
+
+    public function nepaliFiscalYear(): Closure
+    {
+        return function (string | Closure | null $locale = null, bool | Closure $full = false): static {
+            $this->formatStateUsing(static function (TextEntry $component, $state) use ($locale, $full): ?string {
+                if (blank($state)) {
+                    return null;
+                }
+
+                try {
+                    $date = $state instanceof NepaliDate ? $state : NepaliDate::parse((string) $state);
+                    $fiscalYear = $date->fiscalYear();
+                } catch (\Throwable) {
+                    return (string) $state;
+                }
+
+                $locale = $component->evaluate($locale) ?? 'en';
+
+                return $component->evaluate($full) ? $fiscalYear->fullLabel($locale) : $fiscalYear->label($locale);
+            });
+
+            return $this;
+        };
+    }
+
+    public function toNepaliFiscalYear(): Closure
+    {
+        return function (string | Closure | null $locale = null, bool | Closure $full = false, string | Closure | null $timezone = null): static {
+            $this->formatStateUsing(static function (TextEntry $component, $state) use ($locale, $full, $timezone): ?string {
+                if (blank($state)) {
+                    return null;
+                }
+
+                try {
+                    $date = $state instanceof DateTimeInterface ? $state : Carbon::parse((string) $state);
+                    $fiscalYear = FiscalYear::from($date, $component->evaluate($timezone) ?? FiscalYear::TIMEZONE);
+                } catch (\Throwable) {
+                    return (string) $state;
+                }
+
+                $locale = $component->evaluate($locale) ?? 'en';
+
+                return $component->evaluate($full) ? $fiscalYear->fullLabel($locale) : $fiscalYear->label($locale);
             });
 
             return $this;
@@ -246,7 +288,7 @@ trait CanFormatStateInNepali
                 $currencySymbol = $component->evaluate($currencySymbol);
                 $only = $component->evaluate($only);
                 $locale = $component->evaluate($locale) ?? 'en';
-                if ($divideBy = $component->evaluate($divideBy) && (int) $state != 0) {
+                if (($divideBy = (int) $component->evaluate($divideBy)) && (int) $state != 0) {
                     $state /= $divideBy;
                 }
 
@@ -341,7 +383,7 @@ trait CanFormatStateInNepali
                 $currencySymbol = $component->evaluate($currencySymbol);
                 $only = $component->evaluate($only);
                 $locale = $component->evaluate($locale) ?? 'en';
-                if ($divideBy = $component->evaluate($divideBy) && (int) $state != 0) {
+                if (($divideBy = (int) $component->evaluate($divideBy)) && (int) $state != 0) {
                     $state /= $divideBy;
                 }
 
