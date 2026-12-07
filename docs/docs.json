@@ -1,0 +1,30 @@
+{
+    "home": "index.md",
+    "nav": [
+        "installation.md",
+        {
+            "group": "Form Fields",
+            "pages": [
+                { "page": "date-time-picker.md", "label": "Nepali Date & DateTime Picker", "slug": "date-time-picker" },
+                { "page": "clock-time-picker.md", "label": "Clock Time Picker", "slug": "clock-time-picker" },
+                { "page": "storing-dates.md", "label": "Storing Dates & Casts", "slug": "storing-dates" }
+            ]
+        },
+        {
+            "group": "Tables & Infolists",
+            "pages": [
+                { "page": "date-formatting.md", "label": "Date Formatting", "slug": "date-formatting" },
+                { "page": "number-formatting.md", "label": "Number & Money Formatting", "slug": "number-formatting" },
+                { "page": "tooltips.md", "label": "Tooltips", "slug": "tooltips" }
+            ]
+        },
+        {
+            "group": "Reference",
+            "pages": [
+                { "page": "keyboard-shortcuts.md", "label": "Keyboard Shortcuts", "slug": "keyboard-shortcuts" },
+                { "page": "api-reference.md", "label": "API Reference", "slug": "api-reference" },
+                { "page": "troubleshooting.md", "label": "Troubleshooting & FAQ", "slug": "troubleshooting" }
+            ]
+        }
+    ]
+}

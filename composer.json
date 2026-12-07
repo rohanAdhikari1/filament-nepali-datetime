@@ -48,6 +48,11 @@
             ]
         }
     },
+    "archive": {
+        "exclude": [
+            "/docs"
+        ]
+    },
     "minimum-stability": "dev",
     "prefer-stable": true
 }
